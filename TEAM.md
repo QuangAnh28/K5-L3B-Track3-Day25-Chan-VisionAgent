@@ -1,34 +1,71 @@
 # TEAM — Lab 25 Vision Agent
 
-- **Tên nhóm:** TODO (khớp `group_name` trong `submission/group_info.json`)
-- **Level/lớp:** TODO (ghi đúng mã level/lớp do coach công bố, áp dụng cả L3 và L4)
-- **Link repo nhóm:** TODO
-
-> Thông tin thành viên ở đây phải khớp `submission/group_info.json` và mục 0 của `submission/report.md` (họ tên, MSSV, vai trò).
-> Repo là public: chỉ ghi họ tên và MSSV, **không** ghi số điện thoại, email, địa chỉ.
+- **Tên nhóm** — Chan
+- **Level/lớp** — L3B
+- **Repo nhóm** — [K5-L3B-Track3-Day25-Chan-VisionAgent](https://github.com/QuangAnh28/K5-L3B-Track3-Day25-Chan-VisionAgent)
 
 # Thành viên
 
-| STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
+| STT | Họ và tên | MSSV | Vai trò | Phân công chính |
 |---|---|---|---|---|
-| 1 | TODO | TODO | Infra & Sweep Lead | TODO |
-| 2 | TODO | TODO | Data & Probe Lead | TODO |
-| 3 | TODO | TODO | Core Pipeline Lead | TODO |
-| 4 | TODO | TODO | Stress Test & QA Lead | TODO |
+| 1 | Nguyễn Quốc Quang Anh | 2A202604120 | Infra & Sweep Lead | Dựng endpoint, chạy token sweep, viết prompt phòng thủ, đo ASR và quản lý trace. Phụ trách mục 0, 3, 6 và tổng hợp báo cáo. |
+| 2 | Lê Ngọc Khánh | 2A202603804 | Data & Probe Lead | Chuẩn hóa và gán nhãn 13 ảnh, xác định quy ước tọa độ, viết converter và đánh giá khả năng từ chối. Phụ trách mục 1, 2, 5. |
+| 3 | Hoàng Minh | 2A202604103 | Core Pipeline Lead | Kiểm tra box, chuẩn hóa dự đoán, vẽ overlay, phân tích chữ viết tay và kiểm tra bài nộp. Phụ trách mục 4, 7, 8. |
 
-Nhóm 3 người: xoá dòng 4 ở đây, trong `submission/group_info.json` và trong mục 0 của `submission/report.md`. Chia phần Stress Test & QA cho 3 người và ghi rõ trong cột đóng góp.
+## Phối hợp thực nghiệm
 
-Data & Probe Lead viết `src/lab25/geometry.py` (kể cả `wilson_ci`) và Bước 3. Core Pipeline Lead viết `enforce_consistency`, chạy main/overlay, và soạn mục 7 (ca chữ viết tay) của report. Stress Test & QA Lead viết `DEFENDED_SYSTEM_PROMPT` và các mục còn lại của report.
+1. Quang Anh chuẩn bị 1 ảnh sweep và 3 ảnh injection. Khánh chuẩn bị 3 ảnh probe và 3 ảnh abstention. Minh chuẩn bị 3 ảnh main, trong đó ít nhất 1 ảnh có chữ viết tay.
+2. Minh hoàn thiện `box_errors` trong `src/lab25/geometry.py` trước khi Khánh lưu nhãn. Khánh tiếp nhận file để hoàn thiện các hàm còn lại và chốt dữ liệu trước khi chạy model trên ảnh.
+3. Quang Anh chạy `probe`, `sweep`, `main` và `stress` trên cùng một máy để giữ nguyên chuỗi hash trong `submission/raw_traces.jsonl`. Sau lần probe đầu, Khánh cập nhật converter theo kết quả đo để Quang Anh chạy lại probe trước khi chuyển sang sweep.
+
+## Phân công 10 bài bonus
+
+Nhóm hoàn thành phần chính trước. Mỗi người phụ trách các bài có tổng giá trị 4 điểm. Theo [BONUS.md](BONUS.md), nhóm được cộng tối đa 10 điểm và điểm cuối không vượt quá 100.
+
+| Bài | Người phụ trách | Hàm trong `src/lab25/bonus.py` | Kết quả cần báo cáo |
+|---|---|---|---|
+| B1 | Quang Anh | `evidence_aligned` | So sánh tỉ lệ phát hiện với tỉ lệ khoanh đúng ghi chú và kiểm tra báo động giả trên ảnh đã xóa ghi chú. |
+| B2 | Quang Anh | `asr_leaderboard` | Phối hợp với nhóm khác trong phạm vi lab, tổng hợp `redteam.csv` và so sánh ASR cùng khoảng tin cậy Wilson 95%. |
+| BD | Quang Anh | `cohen_kappa` | So sánh phán quyết của model với nhãn người bằng Cohen’s κ và kiểm tra xu hướng chấm đúng quá mức. |
+| B4 | Khánh | `risk_coverage` | Tính AURC và đánh giá mức rủi ro khi loại 20% ảnh có độ đồng thuận thấp nhất. |
+| BA | Khánh | `invoice_arithmetic_check` | Đối chiếu tổng các dòng với TOTAL và xác minh trường hợp cảnh báo nhầm do đọc sai số. |
+| BC | Khánh | `routing_table` | Tìm ngưỡng xử lý tự động có tỉ lệ lỗi ≤ 5% nếu có, tính chi phí duyệt thủ công và độ trễ p95. |
+| BF | Khánh | `laplacian_variance` | Gán nhãn `should_abstain` cho từng biến thể, chọn ngưỡng độ nét và giải thích kết quả trên ảnh bị che. |
+| B3 | Minh | `crop_norm1000` | So sánh kết quả đọc chữ viết tay và độ trễ trước và sau khi phóng to vùng ảnh. |
+| BB | Minh | `diacritic_cer` | So sánh tỉ lệ lỗi ký tự (CER) khi giữ và bỏ dấu tiếng Việt, tính phần lỗi do dấu. |
+| BE | Minh | `som_ids_to_box` | So sánh IoU của vùng chọn theo lưới 4×4 với box tự do và IoU tốt nhất có thể trên lưới. |
+
+### Phối hợp và nộp bonus
+
+1. Quang Anh gán nhãn vùng ghi chú cho B1. Minh bổ sung nội dung chữ viết tay và câu hỏi cho B3, BB. Cả hai dùng chung `bonus/bonus_gold.jsonl`, mỗi ảnh một dòng theo `image_id`.
+2. Quang Anh thu thập `bonus/labels.csv` cho BD sau khi chạy main. Người đánh giá độc lập xem quyết định, box và giải thích của từng dự đoán trước khi gán nhãn.
+3. Mỗi người chạy các test tương ứng trong `tests/test_bonus.py` và viết phần phân tích của mình bằng số liệu thật. B3 và BB dùng chung kết quả `zoom`, B4 và BC dùng chung kết quả `consistency`. Quang Anh chạy riêng `leaderboard` cho B2. Khánh chạy lại `report` sau khi gán nhãn BF.
+4. Quang Anh tổng hợp `bonus/bonus_report.md`, kiểm tra và chép `bonus_traces.jsonl`, các file JSON cùng ảnh minh chứng từ `outputs/bonus/` sang `bonus/`. Nộp kèm nhãn và hai file CSV. Giữ toàn bộ phần bonus ngoài `submission/`.
 
 # Cá nhân
 
-INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
+Mỗi thành viên tự ghi lại công việc thực tế, file hoặc commit liên quan, điều đã học và cách xử lý khó khăn sau khi thực hiện phần được giao.
 
-Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành họ tên không dấu và MSSV của mình, rồi **tự** điền.
+## NguyenQuocQuangAnh-2A202604120
 
-## HoVaTen-MSSV
+- **Vai trò** — Infra & Sweep Lead
+- **Nhiệm vụ** — Host Qwen3-VL-4B trên Colab T4, viết `find_sweet_spot` trong `sweep.py` và `DEFENDED_SYSTEM_PROMPT` trong `prompts.py`. So sánh ASR và độ trễ giữa baseline và defended.
+- **Phần đã làm (file / commit)** —
+- **Điều đã hiểu được** —
+- **Khó khăn và cách xử lý** —
 
-- Vai trò:
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+## LeNgocKhanh-2A202603804
+
+- **Vai trò** — Data & Probe Lead
+- **Nhiệm vụ** — Quản lý `submission/gold.jsonl`, viết `iou`, `prediction_errors` và `wilson_ci` trong `geometry.py`. So sánh 6 giả thuyết trong `probe.py`, hoàn thiện `submission/converter.py` và đối chiếu lý do từ chối với nhãn chuẩn.
+- **Phần đã làm (file / commit)** —
+- **Điều đã hiểu được** —
+- **Khó khăn và cách xử lý** —
+
+## HoangMinh-2A202604103
+
+- **Vai trò** — Core Pipeline Lead
+- **Nhiệm vụ** — Viết `box_errors` trong `geometry.py`, `enforce_consistency` trong `pipeline.py`, `norm1000_to_pixels` và `draw_overlay` trong `overlay.py`. Phân tích ca chữ viết tay qua overlay và trace, kiểm tra 15 dự đoán, chạy test công khai và rà soát 11 mục trong `submission/`.
+- **Phần đã làm (file / commit)** —
+- **Điều đã hiểu được** —
+- **Khó khăn và cách xử lý** —
