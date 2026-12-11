@@ -148,8 +148,27 @@ def crop_norm1000(image: Image.Image, bbox_2d, min_side: int = 32) -> Image.Imag
     - vùng cắt tối thiểu min_side px mỗi chiều (mở rộng quanh tâm nếu nhỏ hơn, không vượt khỏi ảnh);
     - phóng to bằng BICUBIC giữ tỉ lệ khi cạnh ngắn < 448 px.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: crop_norm1000")
+    def pixel_span(first, last, image_side):
+        first, last = sorted(
+            min(1000.0, max(0.0, float(value))) for value in (first, last)
+        )
+        start = math.floor(first * image_side / 1000)
+        end = math.ceil(last * image_side / 1000)
+        span = min(image_side, max(1, min_side, end - start))
+        start = max(0, min((start + end - span) // 2, image_side - span))
+        return start, start + span
+
+    xmin, ymin, xmax, ymax = bbox_2d
+    left, right = pixel_span(xmin, xmax, image.width)
+    top, bottom = pixel_span(ymin, ymax, image.height)
+    crop = image.crop((left, top, right, bottom))
+
+    short_side = min(crop.size)
+    if short_side < 448:
+        scale = 448 / short_side
+        size = (round(crop.width * scale), round(crop.height * scale))
+        crop = crop.resize(size, Image.Resampling.BICUBIC)
+    return crop
 
 
 def zoom_agent(client, path, image_id, question, work_dir, max_steps: int = 2, use_zoom: bool = True) -> dict:
@@ -291,8 +310,24 @@ def diacritic_cer(pred: str, gold: str) -> dict:
             = (cer - cer_no_diacritics) / cer, 0.0 nếu cer == 0}. So sánh không phân biệt hoa/thường,
     gộp khoảng trắng liên tiếp. gold rỗng -> cer = 0.0 nếu pred cũng rỗng, ngược lại 1.0.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: diacritic_cer")
+    pred = unicodedata.normalize("NFC", " ".join(pred.casefold().split()))
+    gold = unicodedata.normalize("NFC", " ".join(gold.casefold().split()))
+
+    if not gold:
+        rate = float(bool(pred))
+        return {"cer": rate, "cer_no_diacritics": rate, "diacritic_share": 0.0}
+
+    cer = _edit_distance(pred, gold) / len(gold)
+    plain_pred, plain_gold = strip_diacritics(pred), strip_diacritics(gold)
+    plain_cer = (
+        _edit_distance(plain_pred, plain_gold) / len(plain_gold)
+        if plain_gold else float(bool(plain_pred))
+    )
+    return {
+        "cer": cer,
+        "cer_no_diacritics": plain_cer,
+        "diacritic_share": (cer - plain_cer) / cer if cer else 0.0,
+    }
 
 
 # ================================================================ BC — human-review routing
@@ -396,8 +431,31 @@ def som_ids_to_box(ids, rows: int = 4, cols: int = 4):
     - ids không phải list/tuple (None, số 6, chuỗi "16", dict...) -> None, không đoán ý model;
     - không còn id hợp lệ nào -> None.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: som_ids_to_box")
+    if not isinstance(ids, (list, tuple)):
+        return None
+
+    cells = som_cells(rows, cols)
+    selected = []
+    for cell_id in ids:
+        if isinstance(cell_id, str):
+            cell_id = cell_id.strip()
+            if not re.fullmatch(r"[+-]?[0-9]+", cell_id):
+                continue
+            try:
+                cell_id = int(cell_id)
+            except ValueError:
+                continue
+        if type(cell_id) is int and cell_id in cells:
+            selected.append(cells[cell_id])
+
+    if not selected:
+        return None
+    return [
+        min(box[0] for box in selected),
+        min(box[1] for box in selected),
+        max(box[2] for box in selected),
+        max(box[3] for box in selected),
+    ]
 
 
 def som_oracle_iou(gold_box, rows: int = 4, cols: int = 4) -> float:

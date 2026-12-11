@@ -110,4 +110,56 @@ Nhãn `should_abstain` được gán bằng mắt sau khi phóng to vùng móp:
 
 ## B3, BB, BE (Minh)
 
-TODO
+### B3 — Zoom-in trên số tiền viết tay
+
+Ảnh `inv_01` có chuỗi chuẩn `250000VND`. Độ trễ dưới đây là tổng
+`latency_ms` của các lời gọi model trong từng chế độ, tính từ
+`bonus_traces.jsonl`.
+
+| Chế độ | Output | CER | Số lần crop | Số lần gọi | Tổng độ trễ |
+|---|---|---:|---:|---:|---:|
+| Tắt zoom | `TOTAL 2500000VND` | 0.778 | 0 | 1 | 5.335 s |
+| Bật zoom | Không có trường `answer` | 1.000 | 2 | 3 | 11.242 s |
+
+Khi tắt zoom, model thêm chữ `TOTAL` và thừa một chữ số 0. Khi bật
+zoom, model yêu cầu cắt hai lần rồi tiếp tục gọi tool trên toàn bộ
+ảnh crop hiện tại. Trace cuối `e747887279bc4df1` ghi yêu cầu thứ ba
+với box `[0, 0, 1000, 1000]`. Runner đã đạt giới hạn hai lần crop,
+nên dừng với `answer=null`. CER 1.000 trong bảng là điểm của câu trả
+lời rỗng. Lượt bật zoom tốn thêm **5.907 s** thời gian gọi model và
+không hoàn tất việc đọc. Kết quả này đo một ca và một lượt chạy cho
+mỗi chế độ.
+
+Ảnh đã gửi cho model sau hai lần cắt:
+[`inv_01_zoom1.png`](zoom/inv_01_zoom1.png) và
+[`inv_01_zoom2.png`](zoom/inv_01_zoom2.png).
+
+### BB — CER có dấu và bỏ dấu
+
+Hai chế độ có CER bỏ dấu bằng CER gốc (0.778 và 1.000). Chuỗi chuẩn
+`250000VND` không chứa chữ tiếng Việt có dấu, nên mức chênh lệch 0
+trên ca này chưa đo được phần lỗi do dấu tiếng Việt. BB còn thiếu
+một mẫu viết tay có dấu và kết quả chạy trên mẫu đó.
+
+### BE — Set-of-Mark với lưới 4×4
+
+| Ảnh | Ô model chọn | IoU Set-of-Mark | IoU box tự do | IoU tối đa trên lưới |
+|---|---|---:|---:|---:|
+| `dmg_01` | 12 | 0.0214 | 0.6041 | 0.5406 |
+| `inv_01` | 16 | 0.2632 | 0.6840 | 0.2632 |
+| `pod_01` | Không chọn ô | 0.0000 | 0.9573 | 0.5340 |
+
+Set-of-Mark có IoU thấp hơn box tự do ở cả ba ảnh. Với `inv_01`,
+ô 16 đạt đúng trần của lưới. Dòng TOTAL mỏng và kéo ngang, nên ngay
+cả lựa chọn tốt nhất trên lưới 4×4 vẫn chỉ đạt IoU 0.2632. Với
+`dmg_01`, IoU thấp hơn trần 0.5192 vì ô 12 chỉ chạm một phần nhỏ
+vùng hư hại. Với `pod_01`, model trả danh sách rỗng (trace
+`412d27eccc064543`), nên IoU bằng 0 dù lưới cho phép đạt 0.5340.
+Prompt lưới của lượt chạy này ghi `Evidence to look for: None` vì
+ba nhãn `main` không có `evidence_hint` riêng. Nhánh box tự do dùng
+gợi ý mặc định theo loại ảnh, nên chênh lệch quan sát được còn phản
+ánh khác biệt về prompt. Kết quả dựa trên ba ảnh và một lần chạy
+cho mỗi ảnh.
+
+Ảnh gắn lưới: [damage](som/dmg_01_som.png),
+[invoice](som/inv_01_som.png) và [POD](som/pod_01_som.png).
