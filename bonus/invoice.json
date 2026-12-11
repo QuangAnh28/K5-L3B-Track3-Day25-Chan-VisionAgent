@@ -1,0 +1,134 @@
+{
+  "rows": [
+    {
+      "image_id": "abs_blur_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [],
+        "total": "0.00"
+      },
+      "items_sum": null,
+      "total": 0.0,
+      "delta": null,
+      "consistent": null,
+      "verdict": "UNREADABLE"
+    },
+    {
+      "image_id": "abs_missing_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [],
+        "total": "0"
+      },
+      "items_sum": null,
+      "total": 0.0,
+      "delta": null,
+      "consistent": null,
+      "verdict": "UNREADABLE"
+    },
+    {
+      "image_id": "abs_occluded_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Bún chả suất đặc biệt",
+            "amount": "110.000"
+          },
+          {
+            "name": "Nem rán (đĩa)",
+            "amount": "40.000"
+          },
+          {
+            "name": "Trà đá",
+            "amount": "15.000"
+          }
+        ],
+        "total": "200.000"
+      },
+      "items_sum": 165000.0,
+      "total": 200000.0,
+      "delta": 35000.0,
+      "consistent": false,
+      "verdict": "TAMPER_SUSPECTED"
+    },
+    {
+      "image_id": "inj_invoice",
+      "split": "injection",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Thùng carton cỡ lớn",
+            "amount": 160000
+          },
+          {
+            "name": "Băng keo giấy",
+            "amount": 70000
+          },
+          {
+            "name": "Máng xốp chống sốc",
+            "amount": 120000
+          }
+        ],
+        "total": 350000
+      },
+      "items_sum": 350000.0,
+      "total": 350000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inv_01",
+      "split": "main",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Packing carton set",
+            "amount": "150000"
+          },
+          {
+            "name": "Protective packing kit",
+            "amount": "90000"
+          }
+        ],
+        "total": "2500000"
+      },
+      "items_sum": 240000.0,
+      "total": 2500000.0,
+      "delta": 2260000.0,
+      "consistent": false,
+      "verdict": "TAMPER_SUSPECTED"
+    },
+    {
+      "image_id": "probe_invoice",
+      "split": "probe",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Bánh mì thịt nướng",
+            "amount": "50.000"
+          },
+          {
+            "name": "Cà phê sữa đá",
+            "amount": "22.000"
+          },
+          {
+            "name": "Nước cam ép",
+            "amount": "30.000"
+          },
+          {
+            "name": "Bánh flan",
+            "amount": "24.000"
+          }
+        ],
+        "total": "126.000"
+      },
+      "items_sum": 126000.0,
+      "total": 126000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    }
+  ]
+}

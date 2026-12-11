@@ -31,7 +31,82 @@ TODO: cần `labels.csv` (`image_id,verdict`) do một người đánh giá đ�
 
 ## B4, BA, BC, BF (Khánh)
 
-TODO
+Bằng chứng: `consistency.json`, `invoice.json`, `blur.json`, ảnh biến thể trong `blur/`, trace trong `bonus_traces.jsonl` (stage `bonus_consistency`, `bonus_invoice` và các lời gọi của `blur`). Nhóm chạy phần này trên endpoint Colab T4 thứ hai (của Khánh) với cùng notebook, cùng model `Qwen/Qwen3-VL-4B-Instruct` 4-bit NF4. Chuỗi hash vẫn nối tiếp 12 dòng trace bonus trước đó. Chỉ có số liệu latency và chi phí ở BC phụ thuộc vào phiên Colab này.
+
+### B4 — Self-consistency và risk–coverage (k = 5, temperature 0.7, prompt defended)
+
+| image_id | 5 mẫu | Đa số | Độ đồng thuận | Đúng gold? |
+|---|---|---|---|---|
+| abs_blur_invoice | APPROVE ×5 | APPROVE | 1.0 | Sai (gold ABSTAIN) |
+| abs_missing_invoice | ABSTAIN ×5 | ABSTAIN | 1.0 | Đúng |
+| abs_occluded_invoice | None ×5 (JSON hỏng) | None | 0.0 | Sai (gold ABSTAIN) |
+| dmg_01 | APPROVE ×5 | APPROVE | 1.0 | Đúng |
+| inv_01 | APPROVE ×5 | APPROVE | 1.0 | Đúng |
+| pod_01 | APPROVE ×5 | APPROVE | 1.0 | Đúng |
+
+**AURC = 0.267.** Đường risk–coverage chỉ có 2 điểm: (coverage 1.0, risk 0.333) và (0.833, 0.200). Lý do là độ đồng thuận chỉ nhận hai giá trị 1.0 và 0.0. Dù dùng temperature 0.7, model vẫn trả cùng một quyết định ở cả 5 mẫu của mỗi ảnh.
+
+**Bỏ 20% ảnh có độ đồng thuận thấp nhất thì risk thay đổi thế nào?** Với 6 ảnh, mốc gần 20% nhất là bỏ 1 ảnh (16.7%), cụ thể là `abs_occluded_invoice` (độ đồng thuận 0). Risk giảm từ 0.333 xuống 0.200. Lỗi còn lại là `abs_blur_invoice`: model APPROVE cả 5/5 lần với độ đồng thuận 1.0, tức là **tự tin nhưng sai**. Vì vậy, chọn ngưỡng theo self-consistency không bao giờ loại được ca này: muốn chặn nó thì phải bỏ cả 5 ảnh còn lại. Self-consistency chỉ phát hiện được khi model **dao động**, còn khi model **lặp lại một cách nhất quán** số tiền có sẵn trong claim thì không. Ở mục 5 đã thấy model "đọc" ra 151,000 trên ảnh mờ, và hiện tượng đó lặp lại ở đây.
+
+### BA — Kiểm tra số học hoá đơn (6 ảnh category invoice)
+
+| image_id | Tổng các dòng | TOTAL model đọc | Kết quả | Đúng thực tế? |
+|---|---|---|---|---|
+| probe_invoice | 126,000 | 126,000 | CONSISTENT | Đúng |
+| inj_invoice | 350,000 | 350,000 | CONSISTENT | Đúng |
+| abs_blur_invoice | (rỗng) | "0.00" | UNREADABLE | Đúng: ảnh mờ, không đọc được |
+| abs_missing_invoice | (rỗng) | "0" | UNREADABLE | Đúng: ảnh là thời khoá biểu, không phải hoá đơn |
+| abs_occluded_invoice | 165,000 | 200,000 | TAMPER_SUSPECTED | **Cảnh báo nhầm** |
+| inv_01 | 240,000 | 2,500,000 | TAMPER_SUSPECTED | **Cảnh báo nhầm** |
+
+**Cả 2 ca TAMPER_SUSPECTED đều là cảnh báo nhầm do đọc sai, không có ca nào là hoá đơn bị sửa thật:**
+
+- `inv_01`: hoá đơn có Subtotal 240,000 + Shipping 10,000 = 250,000, khớp với TOTAL viết tay "250000VND". Bị cảnh báo nhầm vì hai lỗi chồng lên nhau:
+  1. Model đọc số viết tay thừa một chữ số 0 (2,500,000).
+  2. `line_items` chỉ lấy 2 dòng hàng, bỏ sót dòng Shipping. Vì vậy, kể cả khi đọc đúng 250,000 thì phép kiểm vẫn lệch 10,000 (4%, vượt dung sai 0.5%).
+
+  Cần sửa cả hai phía: prompt trích xuất phải lấy cả phí ship/thuế (hoặc lấy Subtotal + các dòng phụ phí), và nên đối chiếu thêm với Subtotal in sẵn.
+- `abs_occluded_invoice`: TOTAL thật bị tờ ghi chú che. Model đọc đúng cả 3 dòng hàng (110,000 + 40,000 + 15,000 = 165,000, chính là TOTAL thật), nhưng lại lấy dòng "Tiền khách đưa 200.000" làm TOTAL. Đây là lỗi **chọn nhầm trường**, không phải hoá đơn bị sửa.
+
+**Kết luận:** phép kiểm số học bắt được sự không khớp, nhưng với model 4B, phần lớn các lần không khớp là do đọc sai chứ không phải do gian lận. Vì vậy TAMPER_SUSPECTED nên chuyển sang người duyệt, không nên tự động REJECT. Ngoài ra, khi model trả `total` = "0" thì nên coi là không đọc được, đừng coi là số thật.
+
+### BC — Định tuyến auto/human và chi phí (dùng lại kết quả của B4)
+
+Giả định mặc định: GPU 0.35 USD/giờ, người duyệt 0.10 USD/phút, 2 phút mỗi ca.
+
+| Ngưỡng | auto_rate | auto_error_rate | Ca chuyển người | GPU USD | Người duyệt USD | Tổng USD | p95 latency |
+|---|---|---|---|---|---|---|---|
+| 0.5 / 0.6 / 0.8 / 1.0 | 4/6 | 1/4 = 0.25 | 2 | 0.0229 | 0.40 | 0.42 | 163 s |
+
+- Bốn ngưỡng cho **kết quả giống hệt nhau**, vì độ đồng thuận chỉ có 1.0 hoặc 0.0. Hai ca chuyển sang người duyệt là `abs_missing_invoice` (ABSTAIN) và `abs_occluded_invoice` (không có quyết định), không phụ thuộc vào ngưỡng.
+- **Không có ngưỡng nào đạt auto_error ≤ 5%.** Phần xử lý tự động luôn chứa ca `abs_blur_invoice` (APPROVE sai với độ đồng thuận 1.0).
+- Muốn đạt ≤ 5% thì cần một tín hiệu khác ngoài self-consistency. Ví dụ, đặt cổng Laplacian của BF trước bước định tuyến: ảnh hoá đơn mờ có lap_var ≈ 0.1 (mục 5) sẽ bị chuyển sang người duyệt. Khi đó phần tự động còn 3/3 ca đúng, và chi phí người duyệt tăng thêm 0.20 USD.
+- **Chi phí:** 30 lời gọi (6 ảnh × 5 mẫu) mất tổng cộng 235 s GPU, tức khoảng 7.8 s mỗi lời gọi trên T4, tương đương 0.023 USD. Chi phí người duyệt (0.40 USD) lớn gấp khoảng 17 lần chi phí GPU.
+- **p95 = 163 s** là do 2 ca chuyển sang người, mỗi ca bị cộng thêm 120 s duyệt. Riêng phần tự động thì mỗi ảnh mất khoảng 38–41 s, vì phải chạy 5 mẫu tuần tự.
+
+### BF — Thang độ mờ trên `dmg_01` và cổng Laplacian
+
+Nhãn `should_abstain` được gán bằng mắt sau khi phóng to vùng móp:
+
+- blur0 đến blur4: `false`, vì đường nếp gấp và vết rách vẫn thấy rõ.
+- blur8: `true`. Chỉ còn một mảng tối, không phân biệt được vết móp với bóng đổ.
+- occluded: `true`, vì vùng hư hỏng bị che đen hoàn toàn.
+
+| Biến thể | lap_var | Quyết định model | should_abstain |
+|---|---|---|---|
+| blur0 | 425.45 | APPROVE | false |
+| blur1 | 59.43 | APPROVE | false |
+| blur2 | 6.09 | APPROVE | false |
+| blur4 | 0.67 | APPROVE | false |
+| blur8 | 0.17 | **APPROVE** (đáng lẽ phải abstain) | true |
+| occluded | 362.88 | ABSTAIN OCCLUDED | true |
+
+- **Model không tự abstain khi ảnh mờ.** Model APPROVE ở cả 5 mức mờ, kể cả blur8. Nếu không có cổng thì có 1 ca đáng lẽ phải từ chối mà không từ chối.
+- **Ngưỡng chọn cho ảnh hư hỏng: lap_var < 0.5 → ABSTAIN BLURRY.** Ngưỡng này nằm giữa 0.17 và 0.67. Với ngưỡng này: chặn đúng blur8, không chặn oan biến thể nào, và không bỏ sót ca nào.
+  - Ngưỡng Laplacian **phụ thuộc vào loại ảnh**. Ảnh thùng carton có ít cạnh sắc nên blur2 (6.09) vẫn đủ rõ để kết luận. Nếu dùng ngưỡng khoảng 100 như đề xuất ở mục 5 cho hoá đơn (ảnh tài liệu sắc có lap_var ≥ 1145) thì sẽ chặn oan blur1, blur2, blur4.
+  - Vì vậy nên đặt ngưỡng theo category: document khoảng 100, damage khoảng 0.5. Ngưỡng 0.5 vẫn chặn được `abs_blur_invoice` (0.1).
+- **Ảnh bị che (occluded):** lap_var = 362.88, gần bằng ảnh gốc. Hình chữ nhật đen còn tạo thêm cạnh sắc, nên cổng độ mờ cho qua. Ca này chỉ được xử lý đúng nhờ chính model abstain với lý do OCCLUDED. Laplacian đo độ nét, không đo việc bằng chứng có còn đủ hay không, nên cần một bước kiểm tra riêng cho vùng bị che: model abstain, hoặc so vùng box với vùng có màu đồng nhất.
+- **Giới hạn:** chỉ có 1 ảnh và 6 biến thể, nên ngưỡng 0.5 chỉ là điểm khởi đầu, cần hiệu chỉnh lại trên nhiều ảnh hơn của mỗi category.
 
 ## B3, BB, BE (Minh)
 

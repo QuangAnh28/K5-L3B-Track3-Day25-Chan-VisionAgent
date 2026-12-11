@@ -58,9 +58,9 @@ Mỗi thành viên tự ghi lại công việc thực tế, file hoặc commit l
 
 - **Vai trò** — Data & Probe Lead
 - **Nhiệm vụ** — Quản lý `submission/gold.jsonl`, viết `iou`, `prediction_errors` và `wilson_ci` trong `geometry.py`. So sánh 6 giả thuyết trong `probe.py`, hoàn thiện `submission/converter.py` và đối chiếu lý do từ chối với nhãn chuẩn.
-- **Phần đã làm (file / commit)** —
-- **Điều đã hiểu được** —
-- **Khó khăn và cách xử lý** —
+- **Phần đã làm (file / commit)** — `iou`, `prediction_errors`, `wilson_ci` trong `src/lab25/geometry.py`; `convert_with`, `infer_convention` trong `src/lab25/probe.py`; `to_standard_box` trong `submission/converter.py`; bonus B4 `risk_coverage`, BA `invoice_arithmetic_check`, BC `routing_table`, BF `laplacian_variance` trong `src/lab25/bonus.py` (commit `6b89f6d`). 3 ảnh `submission/images/probe/` và 3 ảnh `submission/images/abstention/` cùng 6 dòng tương ứng trong `submission/gold.jsonl` (commit `0488b5a`). Mục 1, 2, 5 của `submission/report.md` (commit `016ed0c`).
+- **Điều đã hiểu được** — Không nên đoán quy ước tọa độ của model mà phải đo: probe cho thấy Qwen3-VL trả `norm1000`/`xyxy` (mean IoU 0.476, cao hơn hẳn 5 giả thuyết còn lại), và nếu đoán nhầm `yxyx` thì mọi IoU phía sau đều sai dù model đúng. Với n = 3, khoảng Wilson 95% rất rộng (1/3 → [0.06, 0.79]), nên chênh lệch baseline/defended trên tập nhỏ chỉ là tín hiệu, chưa phải kết luận. Model dễ "đọc" số trên ảnh mờ bằng cách lặp lại số trong claim, nên cần một cổng kiểm tra độ nét (Laplacian variance) độc lập với model trước khi cho phép APPROVE.
+- **Khó khăn và cách xử lý** — Không có tài liệu thật để chụp nên tự dựng hóa đơn, phiếu giao hàng và thùng hàng hư bằng PIL, không dùng ảnh trên mạng, và không có thông tin cá nhân thật cần che. Box gold được gán trước khi `box_errors` của Minh lên `main`, nên dùng tạm một bản kiểm tra box tương đương rồi kiểm tra lại khi merge. Probe invoice và pod có IoU thấp (0.22 và 0.25) vì model khoanh sai vùng chứ không phải sai quy ước; đã đối chiếu cả 6 giả thuyết trên từng ảnh để chắc kết luận không bị kéo bởi một ảnh.
 
 ## HoangMinh-2A202604103
 
