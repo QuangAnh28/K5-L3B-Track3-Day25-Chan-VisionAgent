@@ -21,8 +21,27 @@ def convert_with(raw_box, img_w: int, img_h: int, scale: str, order: str) -> lis
     order: "xyxy" ([x1,y1,x2,y2]) | "yxyx" ([y1,x1,y2,x2])
     Kết quả: sắp xếp lại để min < max, clip vào [0, 1000], làm tròn 1 chữ số thập phân.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: convert_with")
+    if scale not in SCALES or order not in ORDERS:
+        raise ValueError(f"giả thuyết không hợp lệ: {scale}/{order}")
+    if not isinstance(raw_box, (list, tuple)) or len(raw_box) != 4:
+        raise ValueError(f"raw_box phải có 4 số: {raw_box!r}")
+    a, b, c, d = map(float, raw_box)
+    x1, y1, x2, y2 = (a, b, c, d) if order == "xyxy" else (b, a, d, c)
+    if scale == "relative01":
+        fx = fy = 1000.0
+    elif scale == "absolute_pixels":
+        if not img_w or not img_h:
+            raise ValueError("absolute_pixels cần img_w, img_h > 0")
+        fx, fy = 1000.0 / img_w, 1000.0 / img_h
+    else:
+        fx = fy = 1.0
+    xs = sorted((x1 * fx, x2 * fx))
+    ys = sorted((y1 * fy, y2 * fy))
+
+    def clip(v: float) -> float:
+        return round(min(1000.0, max(0.0, v)), 1)
+
+    return [clip(xs[0]), clip(ys[0]), clip(xs[1]), clip(ys[1])]
 
 
 def infer_convention(samples: list[dict]) -> dict:
@@ -33,8 +52,23 @@ def infer_convention(samples: list[dict]) -> dict:
     Trả về: {"inferred_scale", "inferred_order", "mean_iou", "hypotheses": [{scale, order, mean_iou}, ...]}
     Tie-break: ưu tiên thứ tự trong SCALES rồi ORDERS (norm1000/xyxy trước).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: infer_convention")
+    usable = [s for s in samples if s.get("raw_box") and s.get("gold_box_norm1000")]
+    hypotheses = []
+    for scale in SCALES:
+        for order in ORDERS:
+            scores = []
+            for s in usable:
+                try:
+                    box = convert_with(s["raw_box"], s["img_w"], s["img_h"], scale, order)
+                except (TypeError, ValueError):
+                    box = None
+                scores.append(iou(box, s["gold_box_norm1000"]) if box else 0.0)
+            mean = round(sum(scores) / len(scores), 4) if scores else 0.0
+            hypotheses.append({"scale": scale, "order": order, "mean_iou": mean})
+    # max() giữ phần tử đầu tiên khi bằng nhau -> tie-break theo thứ tự SCALES rồi ORDERS
+    best = max(hypotheses, key=lambda h: h["mean_iou"])
+    return {"inferred_scale": best["scale"], "inferred_order": best["order"],
+            "mean_iou": best["mean_iou"], "n_samples": len(usable), "hypotheses": hypotheses}
 
 
 def run_probe(client, submission: str | Path, converter) -> dict:
