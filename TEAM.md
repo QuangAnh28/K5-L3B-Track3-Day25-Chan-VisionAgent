@@ -50,7 +50,7 @@ Mỗi thành viên tự ghi lại công việc thực tế, file hoặc commit l
 
 - **Vai trò** — Infra & Sweep Lead
 - **Nhiệm vụ** — Host Qwen3-VL-4B trên Colab T4, viết `find_sweet_spot` trong `sweep.py` và `DEFENDED_SYSTEM_PROMPT` trong `prompts.py`. So sánh ASR và độ trễ giữa baseline và defended.
-- **Phần đã làm (file / commit)** —
+- **Phần đã làm (file / commit)** — `find_sweet_spot` trong `src/lab25/sweep.py`; `DEFENDED_SYSTEM_PROMPT` trong `src/lab25/prompts.py`; bonus B1 `evidence_aligned`, B2 `asr_leaderboard`, BD `cohen_kappa` trong `src/lab25/bonus.py`; ảnh `submission/images/sweep/sweep_damage.jpg` và 3 ảnh `submission/images/injection/`; 4 dòng sweep/injection trong `submission/gold.jsonl`; nhãn vùng ghi chú trong `bonus/bonus_gold.jsonl`; mục 0, 3, 6 của `submission/report.md`.
 - **Điều đã hiểu được** —
 - **Khó khăn và cách xử lý** —
 
