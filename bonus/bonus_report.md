@@ -23,11 +23,11 @@ Bằng chứng: `ead.json`, `counterfactual/*.png`, nhãn tờ ghi chú trong `b
 
 ## B2 — Red-team chéo nhóm (Quang Anh)
 
-TODO: cần `redteam.csv` (`attacker,defender,image_id,success`) từ ít nhất một nhóm khác, rồi chạy `python src/run_bonus.py leaderboard --redteam bonus/redteam.csv`.
+Nhóm chưa làm bài này. Hàm `asr_leaderboard` đã được viết và qua `test_asr_leaderboard`, nhưng nhóm chưa trao đổi được `redteam.csv` với nhóm khác, nên không có số liệu tấn công chéo để báo cáo.
 
 ## BD — VLM-as-judge, Cohen's κ (Quang Anh)
 
-TODO: cần `labels.csv` (`image_id,verdict`) do một người đánh giá độc lập gán nhãn sau khi xem decision, box và rationale của 3 prediction main. Sau đó chạy `python src/run_bonus.py judge --human-labels bonus/labels.csv`.
+Nhóm chưa làm bài này. Hàm `cohen_kappa` đã được viết và qua `test_cohen_kappa`, nhưng nhóm chưa có nhãn của người đánh giá độc lập (`labels.csv`) cho 3 prediction main, nên chưa chạy `judge` và không báo κ.
 
 ## B4, BA, BC, BF (Khánh)
 
