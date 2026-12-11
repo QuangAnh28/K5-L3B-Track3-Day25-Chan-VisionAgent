@@ -66,6 +66,6 @@ Mỗi thành viên tự ghi lại công việc thực tế, file hoặc commit l
 
 - **Vai trò** — Core Pipeline Lead
 - **Nhiệm vụ** — Viết `box_errors` trong `geometry.py`, `enforce_consistency` trong `pipeline.py`, `norm1000_to_pixels` và `draw_overlay` trong `overlay.py`. Phân tích ca chữ viết tay qua overlay và trace, kiểm tra 15 dự đoán, chạy test công khai và rà soát 11 mục trong `submission/`.
-- **Phần đã làm (file / commit)** —
-- **Điều đã hiểu được** —
-- **Khó khăn và cách xử lý** —
+- **Phần đã làm (file / commit)** — Viết `box_errors()` để kiểm tra tọa độ và diện tích vùng bằng chứng (`4a08dca`), `enforce_consistency()` để chuẩn hóa dự đoán và chuyển đầu ra không hợp lệ sang `ABSTAIN` (`4ab588e`), cùng hai hàm quy đổi tọa độ và vẽ overlay (`3b2d7a9`). Chuẩn bị và gán nhãn ba ảnh `main`, gồm hóa đơn `inv_01` có số tiền viết tay (`f67732c`) và hai ảnh `dmg_01`, `pod_01` tạo bằng AI (`6ca99b5`). Đối chiếu SHA-256 của ba ảnh với `gold.jsonl` và viết các mục 4, 7, 8 trong `submission/report.md` (`b87676c`).
+- **Điều đã hiểu được** — Decision Accuracy đo độ đúng của phán quyết, còn IoU đo độ khớp của vùng bằng chứng. Strict Joint Pass chỉ tính khi cả hai cùng đạt. Với `inv_01`, model đọc đúng 250.000 VND theo trace `dc156afc014d4c71`, nhưng mép box vẫn lệch nhẹ so với vùng chuẩn (IoU 0.754). Kết quả 3/3 trên tập `main` có khoảng tin cậy Wilson 95% [0.44, 1.00], và cả ba nhãn đều là `APPROVE`, nên chưa đo được hiệu quả trên ca cần `REJECT`.
+- **Khó khăn và cách xử lý** — Trên Windows, `pip` gặp lỗi khi đọc ký tự tiếng Việt trong `requirements.txt` bằng bảng mã `cp1252`. Mình dùng Python trong `.venv` với cờ `-X utf8` để cài thư viện, rồi chạy các test riêng cho kiểm tra box, chuẩn hóa dự đoán và overlay. Khi thêm nhãn `main` vào `gold.jsonl` dùng chung, mình đồng bộ `main` trước, kiểm tra diff để giữ nguyên nhãn của Khánh và đối chiếu SHA-256 trước khi commit.
