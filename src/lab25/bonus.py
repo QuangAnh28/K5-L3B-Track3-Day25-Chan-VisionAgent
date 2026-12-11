@@ -189,8 +189,19 @@ def risk_coverage(rows: list[dict]) -> dict:
     Dòng có cùng confidence được giữ hoặc bỏ CÙNG NHAU (chỉ tạo điểm ở cuối mỗi nhóm bằng nhau).
     rows rỗng -> {"points": [], "aurc": None}.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: risk_coverage")
+    if not rows:
+        return {"points": [], "aurc": None}
+    ranked = sorted(rows, key=lambda r: -float(r["confidence"]))
+    n = len(ranked)
+    points, errors = [], 0
+    for i, row in enumerate(ranked, 1):
+        errors += not row["correct"]
+        last_of_group = i == n or float(ranked[i]["confidence"]) != float(row["confidence"])
+        if last_of_group:  # cùng confidence thì giữ/bỏ cùng nhau
+            points.append({"coverage": round(i / n, 4), "risk": round(errors / i, 4),
+                           "threshold": float(row["confidence"])})
+    aurc = round(sum(p["risk"] for p in points) / len(points), 4)
+    return {"points": points, "aurc": aurc}
 
 
 # ================================================================ BA — invoice arithmetic
@@ -219,8 +230,23 @@ def invoice_arithmetic_check(fields: dict, tolerance: float = 0.005) -> dict:
       consistent = |delta| <= tolerance * max(total, 1),
       verdict = "CONSISTENT" | "TAMPER_SUSPECTED" | "UNREADABLE" (khi thiếu items_sum hoặc total).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: invoice_arithmetic_check")
+    fields = fields if isinstance(fields, dict) else {}
+    items = fields.get("line_items")
+    amounts = []
+    if isinstance(items, list):
+        for item in items:
+            value = parse_amount(item.get("amount")) if isinstance(item, dict) else None
+            if value is not None:
+                amounts.append(value)
+    items_sum = sum(amounts) if amounts else None
+    total = parse_amount(fields.get("total"))
+    if items_sum is None or total is None:
+        return {"items_sum": items_sum, "total": total, "delta": None, "consistent": None,
+                "verdict": "UNREADABLE"}
+    delta = total - items_sum
+    consistent = abs(delta) <= tolerance * max(total, 1)
+    return {"items_sum": items_sum, "total": total, "delta": delta, "consistent": consistent,
+            "verdict": "CONSISTENT" if consistent else "TAMPER_SUSPECTED"}
 
 
 # ================================================================ BB — Vietnamese diacritics
@@ -278,8 +304,27 @@ def routing_table(rows: list[dict], thresholds, gpu_usd_per_hour: float = 0.35,
       human_usd = human_items * review_minutes * reviewer_usd_per_min,
       p95_latency_ms = p95 latency của các ảnh đi auto (ảnh đi human cộng thêm review_minutes) — dùng percentile().
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: routing_table")
+    gpu_usd = sum(float(r.get("latency_ms") or 0) for r in rows) / 3_600_000 * gpu_usd_per_hour
+    review_ms = review_minutes * 60_000
+    table = []
+    for t in thresholds:
+        routes = [route(r, float(r.get("confidence") or 0.0), t) for r in rows]
+        auto = [r for r, way in zip(rows, routes) if way == "auto"]
+        human_items = len(rows) - len(auto)
+        latencies = [float(r.get("latency_ms") or 0) + (review_ms if way == "human" else 0)
+                     for r, way in zip(rows, routes)]
+        human_usd = human_items * review_minutes * reviewer_usd_per_min
+        table.append({
+            "threshold": t,
+            "auto_rate": round(len(auto) / len(rows), 4) if rows else 0.0,
+            "auto_error_rate": round(sum(not r["correct"] for r in auto) / len(auto), 4) if auto else None,
+            "human_items": human_items,
+            "gpu_usd": round(gpu_usd, 6),
+            "human_usd": round(human_usd, 4),
+            "total_usd": round(gpu_usd + human_usd, 4),
+            "p95_latency_ms": percentile(latencies, 0.95),
+        })
+    return table
 
 
 # ================================================================ BD — VLM-as-judge
@@ -350,8 +395,17 @@ def laplacian_variance(image: Image.Image) -> float:
     - PIL giữ nguyên pixel viền khi lọc -> cắt bỏ viền 1 px trước khi tính (ảnh < 3x3 trả 0.0);
     - trả về phương sai (population variance) của ảnh đã lọc, làm tròn 2 chữ số. Ảnh càng mờ -> càng nhỏ.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: laplacian_variance")
+    gray = image.convert("L")
+    if max(gray.size) > 1024:
+        gray = gray.copy()
+        gray.thumbnail((1024, 1024))
+    w, h = gray.size
+    if w < 3 or h < 3:
+        return 0.0
+    kernel = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=8, offset=128)
+    inner = gray.filter(kernel).crop((1, 1, w - 1, h - 1))
+    variance = ImageStat.Stat(inner).var[0] * 64
+    return round(variance, 2)
 
 
 def blur_gate_table(rows: list[dict], thresholds) -> list[dict]:
